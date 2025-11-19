@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diary Online + Upload File</title>
+<style>
+body { font-family: Arial; margin:0; background:#f0f2f5; }
+header { background:#6a5acd; color:white; padding:20px; text-align:center; }
+.container { max-width:700px; margin:auto; padding:20px; }
+textarea { width:100%; height:200px; padding:10px; border-radius:10px; border:1px solid #ccc; }
+input, button { width:100%; padding:10px; margin-top:10px; border-radius:8px; border:1px solid #ccc; }
+button { background:#6a5acd; color:white; border:none; cursor:pointer; }
+#loginBox, #diaryBox { display:none; }
+</style>
+</head>
+<body>
+
+<header>
+<h1>Diary Online + Upload File</h1>
+<p>Tulis diary dan upload file ke cloud!</p>
+</header>
+
+<div class="container">
+  <!-- LOGIN -->
+  <div id="loginBox">
+    <h3>Login / Register</h3>
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+    <button onclick="login()">Login / Register</button>
+  </div>
+
+  <!-- DIARY -->
+  <div id="diaryBox">
+    <h3>Diary Kamu</h3>
+    <textarea id="diaryText" placeholder="Tulis di sini..."></textarea>
+    <button onclick="saveDiary()">Simpan Diary</button>
+    <hr>
+    <h3>Upload File</h3>
+    <input type="file" id="fileInput">
+    <button onclick="uploadFile()">Upload File</button>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
+
+// Firebase Config
+const firebaseConfig = {
+  apiKey: "AIzaSyB6x_IbEWmdPtwR_6A5XFakONu9hsreHiw",
+  authDomain: "wildan-dairy-beaf7.firebaseapp.com",
+  projectId: "wildan-dairy-beaf7",
+  storageBucket: "wildan-dairy-beaf7.firebasestorage.app",
+  messagingSenderId: "24253517026",
+  appId: "1:24253517026:web:95c7c8ad404032c14fe2bb"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const storage = getStorage(app);
+
+const loginBox = document.getElementById("loginBox");
+const diaryBox = document.getElementById("diaryBox");
+const diaryText = document.getElementById("diaryText");
+
+// LOGIN / REGISTER
+window.login = async function() {
+  let email = document.getElementById("email").value;
+  let pass = document.getElementById("password").value;
+  try {
+    await signInWithEmailAndPassword(auth, email, pass);
+  } catch {
+    await createUserWithEmailAndPassword(auth, email, pass);
+  }
+};
+
+// CHECK LOGIN STATE
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    loginBox.style.display = "none";
+    diaryBox.style.display = "block";
+
+    // Load diary
+    const refDoc = doc(db, "diaries", user.uid);
+    const snap = await getDoc(refDoc);
+    if (snap.exists()) diaryText.value = snap.data().text;
+  } else {
+    loginBox.style.display = "block";
+    diaryBox.style.display = "none";
+  }
+});
+
+// SAVE DIARY
+window.saveDiary = async function() {
+  const user = auth.currentUser;
+  if (!user) return alert("Belum login!");
+  await setDoc(doc(db, "diaries", user.uid), {
+    text: diaryText.value,
+    savedAt: new Date()
+  });
+  alert("Diary tersimpan!");
+};
+
+// UPLOAD FILE
+window.uploadFile = async function() {
+  const file = document.getElementById("fileInput").files[0];
+  if (!file) return alert("Pilih file dulu!");
+  const user = auth.currentUser;
+  if (!user) return alert("Belum login!");
+
+  const fileRef = ref(storage, `files/${user.uid}/${file.name}`);
+  await uploadBytes(fileRef, file);
+  const url = await getDownloadURL(fileRef);
+  alert("File berhasil diupload! URL: " + url);
+};
+</script>
+
+</body>
+</html>
+
